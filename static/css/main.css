@@ -377,7 +377,7 @@ input[type="color"]::-webkit-color-swatch {
     position: absolute;
     right: 0;
     background-color: #ffffff;
-    min-width: 180px;
+    min-width: 225px;
     box-shadow: 0px 8px 16px rgba(0, 0, 0, 0.15);
     border: 1px solid var(--border);
     border-radius: 6px;
@@ -408,6 +408,20 @@ input[type="color"]::-webkit-color-swatch {
     border: none;
     width: 100%;
     text-align: left;
+    white-space: nowrap;
+}
+
+.shortcut-kbd {
+    margin-left: auto;
+    padding: 2px 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1.2;
+    color: #475569;
+    background-color: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
 }
 
 .dropdown-item:hover {

@@ -191,11 +191,11 @@
                   <i class="fa-solid fa-folder-open"></i> Tệp <i class="fa-solid fa-chevron-down" style="font-size: 0.75rem;"></i>
                 </button>
                 <div class="dropdown-content">
-                  <button type="button" class="dropdown-item" id="btn-save-project" onclick="view.exportProjectFile()">
-                    <i class="fa-solid fa-file-arrow-down"></i> Lưu dự án (.json)
+                  <button type="button" class="dropdown-item" id="btn-save-project" onclick="view.exportProjectFile()" title="Lưu dự án (.json) (Ctrl+S)">
+                    <i class="fa-solid fa-file-arrow-down"></i> <span>Lưu dự án (.json)</span> <kbd class="shortcut-kbd">Ctrl+S</kbd>
                   </button>
-                  <button type="button" class="dropdown-item" id="btn-open-project" onclick="$('#project-file-input').trigger('click')">
-                    <i class="fa-solid fa-file-arrow-up"></i> Mở dự án (.json)
+                  <button type="button" class="dropdown-item" id="btn-open-project" onclick="$('#project-file-input').trigger('click')" title="Mở dự án (.json) (Ctrl+O)">
+                    <i class="fa-solid fa-file-arrow-up"></i> <span>Mở dự án (.json)</span> <kbd class="shortcut-kbd">Ctrl+O</kbd>
                   </button>
                   <button type="button" class="dropdown-item" id="btn-menu-restore-draft" onclick="view.restoreSavedDraft()" style="display: none;">
                     <i class="fa-solid fa-clock-rotate-left"></i> Khôi phục bản nháp
@@ -214,13 +214,14 @@
 
               <!-- Export Dropdown (PNG, SVG, PDF with auto & custom resolution) -->
               <div class="dropdown dropdown-left" id="export-dropdown">
-                <button type="button" class="btn btn-success" id="btn-export-dropdown" title="Tùy chọn tải ảnh PNG, SVG hoặc tài liệu PDF">
+                <button type="button" class="btn btn-success" id="btn-export-dropdown" title="Tùy chọn tải ảnh PNG, SVG hoặc tài liệu PDF (Ctrl+Shift+S để xuất nhanh)">
                   <i class="fa-solid fa-file-arrow-down"></i> <span id="btn-export-label">Tải ảnh (PNG)</span> <i class="fa-solid fa-chevron-down" style="font-size: 0.75rem;"></i>
                 </button>
                 <div class="dropdown-content export-dropdown-content">
                   <div class="export-dropdown-header">
                     <i class="fa-solid fa-sliders" style="color: #10b981;"></i>
                     <span>Tùy chọn xuất tệp</span>
+                    <kbd class="shortcut-kbd" title="Phím tắt xuất nhanh theo cấu hình gần nhất">Ctrl+Shift+S</kbd>
                   </div>
                   <div class="export-controls-row">
                     <div class="export-control-field">
@@ -244,7 +245,7 @@
                   <div class="export-device-badge" id="export-device-hint">
                     <!-- Populated dynamically by JS -->
                   </div>
-                  <button type="button" class="btn btn-success export-submit-btn" id="btn-execute-export" onclick="view.exportFile()">
+                  <button type="button" class="btn btn-success export-submit-btn" id="btn-execute-export" onclick="view.exportFile()" title="Xuất tệp theo cấu hình đã chọn (Ctrl+Shift+S)">
                     <i class="fa-solid fa-download"></i> <span id="btn-execute-export-label">Tải về ngay</span>
                   </button>
                 </div>

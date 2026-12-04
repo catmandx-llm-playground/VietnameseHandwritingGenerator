@@ -100,11 +100,14 @@ export const view = {
     changeAutoStretch: uiController.changeAutoStretch,
     loadSample: uiController.loadSample,
     downloadFont: uiController.downloadFont,
+    initShortcuts: uiController.initShortcuts,
 
     // Export Engine
     escapeXml: exportEngine.escapeXml,
     isMobileDevice: exportEngine.isMobileDevice,
     getExportScale: exportEngine.getExportScale,
+    loadExportConfig: exportEngine.loadExportConfig,
+    saveExportConfig: exportEngine.saveExportConfig,
     initExportControls: exportEngine.initExportControls,
     updateExportUI: exportEngine.updateExportUI,
     loadFontBase64: exportEngine.loadFontBase64,

@@ -44,6 +44,8 @@ exportEngine.isMobileDevice = function () {
     return isMobileUA || (isTouch && isSmallScreen);
 };
 
+exportEngine.EXPORT_CONFIG_STORAGE_KEY = 'chudep_export_config';
+
 exportEngine.getExportScale = function () {
     const val = parseInt($('#export-scale-select').val(), 10);
     if (!isNaN(val) && val >= 1 && val <= 16) {
@@ -52,21 +54,86 @@ exportEngine.getExportScale = function () {
     return exportEngine.isMobileDevice() ? 4 : 8;
 };
 
+/**
+ * Loads the last saved export configuration ({ type, scale }) from localStorage.
+ * Returns null if none exists or stored data is invalid.
+ */
+exportEngine.loadExportConfig = function () {
+    if (typeof localStorage === 'undefined') return null;
+    try {
+        const raw = localStorage.getItem(exportEngine.EXPORT_CONFIG_STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return null;
+
+        const validTypes = ['png', 'svg', 'pdf'];
+        const type = validTypes.includes(parsed.type) ? parsed.type : null;
+
+        const scaleStr = parsed.scale !== undefined && parsed.scale !== null ? String(parsed.scale) : '';
+        const hasScaleSelect = typeof $ !== 'undefined' && $('#export-scale-select').length > 0;
+        const isValidScale = hasScaleSelect
+            ? $(`#export-scale-select option[value="${scaleStr}"]`).length > 0
+            : ['2', '4', '6', '8'].includes(scaleStr);
+        const scale = isValidScale ? scaleStr : null;
+
+        if (!type && !scale) return null;
+        return { type, scale };
+    } catch (e) {
+        console.warn('Could not load export config from localStorage:', e);
+        return null;
+    }
+};
+
+/**
+ * Persists the active export configuration ({ type, scale }) to localStorage.
+ */
+exportEngine.saveExportConfig = function (config) {
+    if (typeof localStorage === 'undefined') return null;
+    try {
+        const rawType = config && config.type !== undefined
+            ? config.type
+            : (typeof $ !== 'undefined' ? $('#export-type-select').val() : 'png');
+        const rawScale = config && config.scale !== undefined
+            ? String(config.scale)
+            : (typeof $ !== 'undefined' ? ($('#export-scale-select').val() || String(exportEngine.getExportScale())) : '8');
+
+        const type = ['png', 'svg', 'pdf'].includes(rawType) ? rawType : 'png';
+        const scaleNum = parseInt(rawScale, 10);
+        const scale = (!isNaN(scaleNum) && scaleNum >= 1 && scaleNum <= 16)
+            ? String(scaleNum)
+            : (exportEngine.isMobileDevice() ? '4' : '8');
+
+        const payload = {
+            type,
+            scale,
+            savedAt: new Date().toISOString()
+        };
+        localStorage.setItem(exportEngine.EXPORT_CONFIG_STORAGE_KEY, JSON.stringify(payload));
+        return payload;
+    } catch (e) {
+        console.warn('Could not save export config to localStorage:', e);
+        return null;
+    }
+};
+
 exportEngine.initExportControls = function () {
     const isMobile = exportEngine.isMobileDevice();
     const autoScale = isMobile ? '4' : '8';
+    const savedConfig = exportEngine.loadExportConfig();
 
-    // Auto-select resolution based on device type: mobile 4x, desktop 8x
-    $('#export-scale-select').val(autoScale);
-    $('#export-type-select').val('png');
+    // Restore last export config from localStorage, falling back to device defaults
+    $('#export-scale-select').val((savedConfig && savedConfig.scale) || autoScale);
+    $('#export-type-select').val((savedConfig && savedConfig.type) || 'png');
 
     exportEngine.updateExportUI();
 
     $('#export-type-select').on('change', function () {
+        exportEngine.saveExportConfig();
         exportEngine.updateExportUI();
     });
 
     $('#export-scale-select').on('change', function () {
+        exportEngine.saveExportConfig();
         exportEngine.updateExportUI();
     });
 
@@ -3057,9 +3124,22 @@ exportEngine.exportToSvg = async function () {
     await exportEngine.exportStandardToSvg();
 };
 
+exportEngine._isExporting = false;
+
 exportEngine.exportFile = async function () {
-    const type = $('#export-type-select').val() || 'png';
-    const scale = exportEngine.getExportScale();
+    if (exportEngine._isExporting) return;
+
+    const savedConfig = exportEngine.loadExportConfig();
+    const selectType = $('#export-type-select').val();
+    const selectScale = $('#export-scale-select').val();
+    const type = (['png', 'svg', 'pdf'].includes(selectType) ? selectType : null)
+        || (savedConfig && savedConfig.type)
+        || 'png';
+    const scale = selectScale
+        ? exportEngine.getExportScale()
+        : (savedConfig && savedConfig.scale ? parseInt(savedConfig.scale, 10) : exportEngine.getExportScale());
+
+    exportEngine.saveExportConfig({ type, scale: String(scale) });
 
     $('#export-dropdown').removeClass('is-open');
 
@@ -3067,6 +3147,7 @@ exportEngine.exportFile = async function () {
     const originalText = $('#btn-execute-export-label').text();
     $('#btn-execute-export-label').html('<i class="fa-solid fa-spinner fa-spin"></i> Đang xuất tệp...');
     $btn.prop('disabled', true);
+    exportEngine._isExporting = true;
 
     try {
         if (type === 'svg') {
@@ -3080,6 +3161,7 @@ exportEngine.exportFile = async function () {
         console.error('Export error:', err);
         alert('Có lỗi khi xuất tệp: ' + err.message);
     } finally {
+        exportEngine._isExporting = false;
         $('#btn-execute-export-label').text(originalText);
         $btn.prop('disabled', false);
     }

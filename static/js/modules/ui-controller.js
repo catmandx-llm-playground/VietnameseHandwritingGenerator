@@ -394,4 +394,42 @@ uiController.initEvents = function () {
     boardRenderer.render();
     storageManager.setupProjectDragAndDrop();
     exportEngine.initExportControls();
+    uiController.initShortcuts();
+};
+
+/**
+ * Registers global keyboard shortcuts for the page:
+ * - Ctrl/Cmd + S: Save project (.json)
+ * - Ctrl/Cmd + O: Open project (.json)
+ * - Ctrl/Cmd + Shift + S: Export using last saved export configuration
+ */
+uiController.initShortcuts = function () {
+    if (typeof document === 'undefined') return;
+
+    $(document).off('.pageShortcuts').on('keydown.pageShortcuts', function (e) {
+        if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+
+        const key = (e.key || '').toLowerCase();
+        if (key !== 's' && key !== 'o') return;
+
+        if (key === 'o' && e.shiftKey) return;
+
+        e.preventDefault();
+        e.stopPropagation();
+
+        if (e.repeat) return;
+
+        if ($('#freestyleDottingModal').is(':visible')) return;
+
+        if (key === 's' && e.shiftKey) {
+            exportEngine.exportFile();
+        } else if (key === 's') {
+            storageManager.exportProjectFile();
+        } else if (key === 'o') {
+            const fileInput = document.getElementById('project-file-input');
+            if (fileInput) {
+                fileInput.click();
+            }
+        }
+    });
 };

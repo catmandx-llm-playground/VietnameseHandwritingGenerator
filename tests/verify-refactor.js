@@ -73,6 +73,8 @@ async function runTests() {
 
     const { exportEngine } = await import('../static/js/modules/export-engine.js');
     assert(typeof exportEngine.exportFile === 'function', 'export-engine exports exportFile');
+    assert(typeof exportEngine.loadExportConfig === 'function', 'export-engine exports loadExportConfig');
+    assert(typeof exportEngine.saveExportConfig === 'function', 'export-engine exports saveExportConfig');
     assert(typeof exportEngine.renderBlackboardToCanvas === 'function', 'export-engine exports renderBlackboardToCanvas');
     assert(typeof exportEngine.renderWhite11x14PageToCanvas === 'function', 'export-engine exports renderWhite11x14PageToCanvas');
     assert(typeof exportEngine.renderWhite14x20PageToCanvas === 'function', 'export-engine exports renderWhite14x20PageToCanvas');
@@ -85,10 +87,14 @@ async function runTests() {
     const { uiController } = await import('../static/js/modules/ui-controller.js');
     assert(typeof uiController.changeFontSize === 'function', 'ui-controller exports changeFontSize');
     assert(typeof uiController.changeBoardColor === 'function', 'ui-controller exports changeBoardColor');
+    assert(typeof uiController.initShortcuts === 'function', 'ui-controller exports initShortcuts');
 
     const { view } = await import('../static/js/view.js');
     assert(typeof view.render === 'function', 'view facade exposes render');
     assert(typeof view.exportFile === 'function', 'view facade exposes exportFile');
+    assert(typeof view.loadExportConfig === 'function', 'view facade exposes loadExportConfig');
+    assert(typeof view.saveExportConfig === 'function', 'view facade exposes saveExportConfig');
+    assert(typeof view.initShortcuts === 'function', 'view facade exposes initShortcuts');
     assert(typeof view.loadSample === 'function', 'view facade exposes loadSample');
     assert(typeof view.syncWhite14x20 === 'function', 'view facade exposes syncWhite14x20');
     assert(typeof view.renderWhite14x20PageToCanvas === 'function', 'view facade exposes renderWhite14x20PageToCanvas');
