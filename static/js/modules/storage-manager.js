@@ -140,33 +140,31 @@ storageManager.captureWorkspaceState = function () {
         wordLayout: {}
     };
 
-    $('#result').children('p.line').each(function (lineIdx) {
-        const lineOverrides = {};
-        let hasOverrides = false;
-        $(this).children('.word').each(function () {
-            const wIdx = $(this).attr('data-word-idx');
-            const ml = this.style.marginLeft;
-            const stretch = $(this).attr('data-stretch');
-            const natW = $(this).attr('data-natural-width');
-            const weight = $(this).attr('data-weight');
-            const manual = $(this).attr('data-manual-stretch');
-            const auto = $(this).attr('data-auto-stretch');
-            if (ml || (stretch && stretch !== '1') || weight) {
-                lineOverrides[wIdx] = {
-                    marginLeft: ml || null,
-                    stretch: stretch ? parseFloat(stretch) : null,
-                    naturalWidth: natW ? parseFloat(natW) : null,
-                    weight: weight || null,
-                    manualStretch: manual ? true : null,
-                    autoStretch: auto ? true : null
-                };
-                hasOverrides = true;
+    if (dottingManager.wordLayout && typeof dottingManager.wordLayout === 'object') {
+        for (const [lineIdxStr, lineMap] of Object.entries(dottingManager.wordLayout)) {
+            if (!lineMap || typeof lineMap !== 'object') continue;
+            const lineOverrides = {};
+            let hasOverrides = false;
+            for (const [wIdxStr, ov] of Object.entries(lineMap)) {
+                if (!ov || typeof ov !== 'object') continue;
+                const hasStretch = !!(ov.stretch && Math.abs(ov.stretch - 1) > 0.005);
+                if (ov.marginLeft || hasStretch || ov.weight) {
+                    lineOverrides[wIdxStr] = {
+                        marginLeft: ov.marginLeft || null,
+                        stretch: hasStretch ? ov.stretch : null,
+                        naturalWidth: (hasStretch && ov.naturalWidth) ? ov.naturalWidth : null,
+                        weight: ov.weight || null,
+                        manualStretch: ov.manualStretch ? true : null,
+                        autoStretch: ov.autoStretch ? true : null
+                    };
+                    hasOverrides = true;
+                }
             }
-        });
-        if (hasOverrides) {
-            state.wordLayout[lineIdx] = lineOverrides;
+            if (hasOverrides) {
+                state.wordLayout[lineIdxStr] = lineOverrides;
+            }
         }
-    });
+    }
 
     return state;
 };
@@ -241,56 +239,24 @@ storageManager.applyWorkspaceState = function (state) {
             dottingManager.userCustomGlobalOutline = d.userCustomGlobalOutline !== undefined ? d.userCustomGlobalOutline : null;
             dottingManager.lineDotConfigs = d.lineDotConfigs ? JSON.parse(JSON.stringify(d.lineDotConfigs)) : {};
             dottingManager.wordDotConfigs = d.wordDotConfigs ? JSON.parse(JSON.stringify(d.wordDotConfigs)) : {};
+        } else {
+            dottingManager.userCustomGlobalSpaces = null;
+            dottingManager.userCustomGlobalLinesCount = null;
+            dottingManager.userCustomGlobalFullDot = null;
+            dottingManager.userCustomGlobalOutline = null;
+            dottingManager.lineDotConfigs = {};
+            dottingManager.wordDotConfigs = {};
         }
 
-        dottingManager.syncLineDotConfigs();
+        dottingManager.wordLayout = (state.wordLayout && typeof state.wordLayout === 'object')
+            ? JSON.parse(JSON.stringify(state.wordLayout))
+            : {};
+        dottingManager.clearNaturalWidths();
+        dottingManager.deletedLineCache = [];
+        dottingManager.setSnapshotLines(($('#input').val() || '').split('\n'));
+
         if (window.view && typeof window.view.render === 'function') {
             window.view.render();
-        }
-
-        if (state.wordLayout && typeof state.wordLayout === 'object') {
-            const $lines = $('#result').children('p.line');
-            for (const [lineIdxStr, wordMap] of Object.entries(state.wordLayout)) {
-                const lineIdx = parseInt(lineIdxStr, 10);
-                const $line = $lines.eq(lineIdx);
-                if ($line.length && wordMap) {
-                    for (const [wIdxStr, override] of Object.entries(wordMap)) {
-                        const $word = $line.find(`.word[data-word-idx="${wIdxStr}"]`);
-                        if ($word.length && override) {
-                            if (override.marginLeft) {
-                                $word.css('margin-left', override.marginLeft);
-                            }
-                            if (override.weight) {
-                                $word.attr('data-weight', override.weight);
-                                $word.find('.btn-word-bold').addClass('is-override');
-                            }
-                            if (override.manualStretch) {
-                                $word.attr('data-manual-stretch', 'true');
-                            }
-                            if (override.autoStretch) {
-                                $word.attr('data-auto-stretch', 'true');
-                            }
-                            if (override.stretch && override.stretch !== 1) {
-                                $word.attr('data-stretch', override.stretch);
-                                if (override.naturalWidth) {
-                                    $word.attr('data-natural-width', override.naturalWidth);
-                                    $word.css('width', (override.naturalWidth * override.stretch).toFixed(2) + 'px');
-                                    $word.children('.word-text').css({
-                                        'width': override.naturalWidth + 'px',
-                                        'transform': `scaleX(${override.stretch})`,
-                                        'transform-origin': '0 0',
-                                        'display': 'inline-block',
-                                        'vertical-align': 'baseline'
-                                    });
-                                }
-                            }
-                        }
-                    }
-                    if (dottingManager.isDottingActive()) {
-                        dottingManager.renderDotsForLineAndPracticeLines($line);
-                    }
-                }
-            }
         }
 
         dottingManager.updateDottingLineSelect();

@@ -1,5 +1,6 @@
 import { model } from './model.js';
 import { utils } from './utils.js';
+import { reconcileWorkspaceState } from './layout-sync.js';
 
 /**
  * Dotting Manager Module
@@ -8,7 +9,10 @@ import { utils } from './utils.js';
 export const dottingManager = {
     lineDotConfigs: {},
     wordDotConfigs: {},
+    wordLayout: {},
     prevLineFirstChars: [],
+    prevLines: null,
+    deletedLineCache: [],
     userCustomGlobalSpaces: null,
     userCustomGlobalLinesCount: null,
     userCustomGlobalFullDot: null,
@@ -68,17 +72,39 @@ dottingManager.getActiveDotConfig = function (charUnit, lineIndex, wordIndex) {
     return model.getGlyphDotConfig(charUnit);
 };
 
+dottingManager.setSnapshotLines = function (lines) {
+    const lineArr = Array.isArray(lines)
+        ? lines.slice()
+        : (typeof $ !== 'undefined' && $('#input').length ? ($('#input').val() || '').split('\n') : []);
+    dottingManager.prevLines = lineArr;
+    if (model && typeof model.getFirstCharUnit === 'function') {
+        dottingManager.prevLineFirstChars = lineArr.map(l => model.getFirstCharUnit(l));
+    }
+};
+
+dottingManager.clearNaturalWidths = function () {
+    if (!dottingManager.wordLayout) return;
+    for (const lineMap of Object.values(dottingManager.wordLayout)) {
+        if (!lineMap || typeof lineMap !== 'object') continue;
+        for (const ov of Object.values(lineMap)) {
+            if (ov && typeof ov === 'object' && ov.naturalWidth !== undefined) {
+                delete ov.naturalWidth;
+            }
+        }
+    }
+};
+
 dottingManager.resetLineDotConfigs = function () {
     dottingManager.lineDotConfigs = {};
     dottingManager.wordDotConfigs = {};
+    dottingManager.wordLayout = {};
+    dottingManager.deletedLineCache = [];
     dottingManager.userCustomGlobalSpaces = null;
     dottingManager.userCustomGlobalLinesCount = null;
     dottingManager.userCustomGlobalFullDot = null;
     dottingManager.userCustomGlobalOutline = null;
-    if (model && typeof model.getFirstCharUnit === 'function') {
-        dottingManager.prevLineFirstChars = ($('#input').val() || '').split('\n').map(l => model.getFirstCharUnit(l));
-    }
-    if ($('#dotting-line-select').length) {
+    dottingManager.setSnapshotLines();
+    if (typeof $ !== 'undefined' && $('#dotting-line-select').length) {
         $('#dotting-line-select').val('all');
         $('#btn-reset-line-dotting').hide();
     }
@@ -86,36 +112,57 @@ dottingManager.resetLineDotConfigs = function () {
 
 dottingManager.syncLineDotConfigs = function (newLines) {
     if (!newLines) {
-        newLines = ($('#input').val() || '').split('\n');
+        newLines = (typeof $ !== 'undefined' && $('#input').length) ? ($('#input').val() || '').split('\n') : [];
     }
-    if (!model || typeof model.getFirstCharUnit !== 'function') {
-        return;
-    }
-    dottingManager.userCustomGlobalSpaces = null;
-    const newFirstChars = newLines.map(l => model.getFirstCharUnit(l));
-    if (!dottingManager.prevLineFirstChars) {
-        dottingManager.prevLineFirstChars = [];
-    }
-    const maxLines = Math.max(newLines.length, dottingManager.prevLineFirstChars.length);
-    for (let i = 0; i < maxLines; i++) {
-        // If the line was deleted or its first character changed, wipe this line's custom config
-        if (i >= newLines.length || newFirstChars[i] !== dottingManager.prevLineFirstChars[i]) {
-            if (dottingManager.lineDotConfigs && dottingManager.lineDotConfigs[i]) {
-                delete dottingManager.lineDotConfigs[i];
-            }
-            if (dottingManager.wordDotConfigs) {
-                Object.keys(dottingManager.wordDotConfigs).forEach(k => {
-                    if (k.startsWith(`${i}_`)) delete dottingManager.wordDotConfigs[k];
-                });
-            }
+    const getFirstChar = (model && typeof model.getFirstCharUnit === 'function')
+        ? (l) => model.getFirstCharUnit(l)
+        : (l) => String(l || '').trim().charAt(0);
+
+    if (dottingManager.prevLines === null || dottingManager.prevLines === undefined) {
+        if (dottingManager.prevLineFirstChars && dottingManager.prevLineFirstChars.length > 0) {
+            dottingManager.prevLines = dottingManager.prevLineFirstChars.slice();
+        } else {
+            dottingManager.prevLines = newLines.slice();
+            dottingManager.prevLineFirstChars = newLines.map(getFirstChar);
+            return;
         }
     }
-    dottingManager.prevLineFirstChars = newFirstChars;
-    if ($('#dotting-line-select').length) {
+
+    const result = reconcileWorkspaceState({
+        prevLines: dottingManager.prevLines,
+        newLines,
+        lineDotConfigs: dottingManager.lineDotConfigs,
+        wordDotConfigs: dottingManager.wordDotConfigs,
+        wordLayout: dottingManager.wordLayout,
+        deletedLineCache: dottingManager.deletedLineCache,
+        getFirstCharUnit: getFirstChar
+    });
+
+    dottingManager.lineDotConfigs = result.lineDotConfigs;
+    dottingManager.wordDotConfigs = result.wordDotConfigs;
+    dottingManager.wordLayout = result.wordLayout;
+    dottingManager.prevLines = result.prevLines;
+    dottingManager.deletedLineCache = result.deletedLineCache;
+    dottingManager.prevLineFirstChars = newLines.map(getFirstChar);
+
+    if (typeof $ !== 'undefined' && $('#dotting-line-select').length) {
         const currentSelected = $('#dotting-line-select').val();
-        if (currentSelected !== 'all') {
-            const lineIdx = parseInt(currentSelected, 10);
-            if (lineIdx >= newLines.length || !dottingManager.lineDotConfigs[lineIdx] || !dottingManager.lineDotConfigs[lineIdx].isCustom) {
+        if (currentSelected && currentSelected !== 'all') {
+            const oldLineIdx = parseInt(currentSelected, 10);
+            const mappedIdx = result.lineIndexMap[oldLineIdx];
+            if (mappedIdx !== undefined && mappedIdx < newLines.length) {
+                const newVal = String(mappedIdx);
+                if (!$(`#dotting-line-select option[value="${newVal}"]`).length) {
+                    $('#dotting-line-select').append(`<option value="${newVal}"></option>`);
+                }
+                $('#dotting-line-select').val(newVal);
+                if (!dottingManager.lineDotConfigs[mappedIdx] || !dottingManager.lineDotConfigs[mappedIdx].isCustom) {
+                    $('#btn-reset-line-dotting').hide();
+                } else {
+                    $('#btn-reset-line-dotting').show();
+                }
+            } else {
+                $('#dotting-line-select').val('all');
                 $('#btn-reset-line-dotting').hide();
             }
         }

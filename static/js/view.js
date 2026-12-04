@@ -151,6 +151,10 @@ Object.defineProperty(view, 'wordDotConfigs', {
     get() { return dottingManager.wordDotConfigs; },
     set(v) { dottingManager.wordDotConfigs = v; }
 });
+Object.defineProperty(view, 'wordLayout', {
+    get() { return dottingManager.wordLayout; },
+    set(v) { dottingManager.wordLayout = v; }
+});
 Object.defineProperty(view, 'userCustomGlobalSpaces', {
     get() { return dottingManager.userCustomGlobalSpaces; },
     set(v) { dottingManager.userCustomGlobalSpaces = v; }

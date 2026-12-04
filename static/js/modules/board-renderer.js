@@ -378,26 +378,7 @@ boardRenderer.renderLineElement = function ($line, lineTokens, lineIndex) {
     $line.attr('data-source-line-idx', srcLineIdx);
     $line.attr('data-is-practice', isPractice ? 'true' : 'false');
 
-    const existingMargins = [];
-    const existingStretches = [];
-    const existingNatWidths = [];
-    const existingWeights = [];
-    const existingManualStretches = [];
-    const existingAutoStretches = [];
-    $line.children('.word').each(function () {
-        const ml = this.style.marginLeft;
-        const stretch = $(this).attr('data-stretch');
-        const natW = $(this).attr('data-natural-width');
-        const weight = $(this).attr('data-weight');
-        const manual = $(this).attr('data-manual-stretch');
-        const auto = $(this).attr('data-auto-stretch');
-        existingMargins.push(ml || null);
-        existingStretches.push(stretch ? parseFloat(stretch) : null);
-        existingNatWidths.push(natW ? parseFloat(natW) : null);
-        existingWeights.push(weight || null);
-        existingManualStretches.push(manual || null);
-        existingAutoStretches.push(auto || null);
-    });
+    const lineLayout = (dottingManager.wordLayout && dottingManager.wordLayout[srcLineIdx]) || {};
 
     const wordTokens = lineTokens.filter(t => t.type === 'word');
 
@@ -426,12 +407,13 @@ boardRenderer.renderLineElement = function ($line, lineTokens, lineIndex) {
         if (token.type === 'space') {
             html += `<span class="word-space">${escapeHtml(token.text)}</span>`;
         } else {
-            const preservedMargin = existingMargins[wordIndex];
-            const preservedStretch = existingStretches[wordIndex];
-            const preservedNatW = existingNatWidths[wordIndex];
-            const preservedWeight = existingWeights[wordIndex];
-            const preservedManual = existingManualStretches[wordIndex];
-            const preservedAuto = existingAutoStretches[wordIndex];
+            const savedOv = lineLayout[wordIndex] || {};
+            const preservedMargin = savedOv.marginLeft || null;
+            const preservedStretch = (savedOv.stretch !== undefined && savedOv.stretch !== null) ? parseFloat(savedOv.stretch) : null;
+            const preservedNatW = (savedOv.naturalWidth !== undefined && savedOv.naturalWidth !== null) ? parseFloat(savedOv.naturalWidth) : null;
+            const preservedWeight = savedOv.weight || null;
+            const preservedManual = savedOv.manualStretch ? true : null;
+            const preservedAuto = savedOv.autoStretch ? true : null;
 
             let effectiveStretch = preservedStretch;
             let isAuto = preservedAuto;
@@ -525,6 +507,10 @@ boardRenderer.renderLineElement = function ($line, lineTokens, lineIndex) {
             const natW = rect.width;
             if (natW > 0) {
                 $w.attr('data-natural-width', natW);
+                const wIdx = $w.attr('data-word-idx');
+                if (lineLayout[wIdx]) {
+                    lineLayout[wIdx].naturalWidth = natW;
+                }
                 $w.css('width', (natW * scale).toFixed(2) + 'px');
                 $wText.css({
                     'display': 'inline-block',

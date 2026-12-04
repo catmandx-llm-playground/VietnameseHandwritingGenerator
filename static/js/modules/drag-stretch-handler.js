@@ -9,6 +9,48 @@ import { APP_CONFIG } from './config.js';
  */
 export const dragStretchHandler = {};
 
+dragStretchHandler.syncWordToStore = function ($word) {
+    if (!$word || !$word.length) return;
+    const $line = $word.closest('p.line');
+    const srcLineIdx = parseInt($line.attr('data-source-line-idx'), 10);
+    const wordIdx = parseInt($word.attr('data-word-idx'), 10);
+    if (isNaN(srcLineIdx) || isNaN(wordIdx)) return;
+
+    if (!dottingManager.wordLayout) dottingManager.wordLayout = {};
+
+    const ml = $word[0].style.marginLeft || null;
+    const stretchAttr = $word.attr('data-stretch');
+    const stretch = stretchAttr ? parseFloat(stretchAttr) : null;
+    const natWAttr = $word.attr('data-natural-width');
+    const naturalWidth = natWAttr ? parseFloat(natWAttr) : null;
+    const weight = $word.attr('data-weight') || null;
+    const manualStretch = $word.attr('data-manual-stretch') ? true : null;
+    const autoStretch = $word.attr('data-auto-stretch') ? true : null;
+
+    const hasStretch = !!(stretch && Math.abs(stretch - 1.0) > 0.005);
+    if (!ml && !hasStretch && !weight && !manualStretch && !autoStretch) {
+        if (dottingManager.wordLayout[srcLineIdx]) {
+            delete dottingManager.wordLayout[srcLineIdx][wordIdx];
+            if (Object.keys(dottingManager.wordLayout[srcLineIdx]).length === 0) {
+                delete dottingManager.wordLayout[srcLineIdx];
+            }
+        }
+        return;
+    }
+
+    if (!dottingManager.wordLayout[srcLineIdx]) {
+        dottingManager.wordLayout[srcLineIdx] = {};
+    }
+    dottingManager.wordLayout[srcLineIdx][wordIdx] = {
+        marginLeft: ml,
+        stretch: hasStretch ? stretch : null,
+        naturalWidth: hasStretch ? naturalWidth : null,
+        weight: weight,
+        manualStretch: manualStretch,
+        autoStretch: autoStretch
+    };
+};
+
 dragStretchHandler.applyWordStretch = function ($word, scale, isManual) {
     if (!$word || !$word.length) return;
     const $wordText = $word.children('.word-text');
@@ -55,6 +97,8 @@ dragStretchHandler.applyWordStretch = function ($word, scale, isManual) {
             });
         }
     }
+
+    dragStretchHandler.syncWordToStore($word);
 
     if (dottingManager.isDottingActive()) {
         const $line = $word.closest('p.line');
@@ -176,6 +220,7 @@ dragStretchHandler.setupDragInteractions = function () {
         let newMargin = dragState.startMargin + deltaX;
         newMargin = Math.max(dragState.minMargin, newMargin);
         dragState.wordEl.style.marginLeft = Math.round(newMargin) + 'px';
+        dragStretchHandler.syncWordToStore(dragState.$word);
         if (dottingManager.isDottingActive()) {
             const $line = dragState.$word.closest('p.line');
             dottingManager.renderDotsForLineAndPracticeLines($line);
@@ -200,6 +245,7 @@ dragStretchHandler.setupDragInteractions = function () {
 
         if (dragState.$word) {
             dragState.$word.removeClass('is-dragging');
+            dragStretchHandler.syncWordToStore(dragState.$word);
             if (dottingManager.isDottingActive()) {
                 const $line = dragState.$word.closest('p.line');
                 dottingManager.renderDotsForLineAndPracticeLines($line);
@@ -464,6 +510,8 @@ dragStretchHandler.setupDragInteractions = function () {
             $btn.attr('title', isGlobalBold ? 'Đang theo mẫu đậm (Nhấp để đổi sang thanh)' : 'Đang theo mẫu thanh (Nhấp để đổi sang đậm)');
         }
 
+        dragStretchHandler.syncWordToStore($word);
+
         if (dottingManager.isDottingActive()) {
             const $line = $word.closest('p.line');
             if ($line.length) {
@@ -487,6 +535,7 @@ dragStretchHandler.setupDragInteractions = function () {
         dragStretchHandler.applyWordStretch($word, 1.0);
         $word.removeAttr('data-weight');
         $word.find('.btn-word-bold').removeClass('is-override');
+        dragStretchHandler.syncWordToStore($word);
 
         if (dottingManager.isDottingActive()) {
             const $line = $word.closest('p.line');
@@ -511,6 +560,10 @@ dragStretchHandler.setupDragInteractions = function () {
             $(this).removeAttr('data-weight');
             $(this).find('.btn-word-bold').removeClass('is-override');
         });
+        const srcLineIdx = parseInt($line.attr('data-source-line-idx'), 10);
+        if (!isNaN(srcLineIdx) && dottingManager.wordLayout) {
+            delete dottingManager.wordLayout[srcLineIdx];
+        }
         if (dottingManager.isDottingActive()) {
             dottingManager.renderDotsForLineAndPracticeLines($line);
         }

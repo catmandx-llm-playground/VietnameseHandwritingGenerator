@@ -53,6 +53,10 @@ async function runTests() {
     assert(typeof dottingManager.getDottingConfig === 'function', 'dotting-manager exports getDottingConfig');
     assert(typeof dottingManager.calculateAutoSpaces === 'function', 'dotting-manager exports calculateAutoSpaces');
 
+    const { diffSequence, reconcileWorkspaceState } = await import('../static/js/modules/layout-sync.js');
+    assert(typeof diffSequence === 'function', 'layout-sync exports diffSequence');
+    assert(typeof reconcileWorkspaceState === 'function', 'layout-sync exports reconcileWorkspaceState');
+
     const { boardRenderer } = await import('../static/js/modules/board-renderer.js');
     assert(typeof boardRenderer.render === 'function', 'board-renderer exports render');
     assert(typeof boardRenderer.syncBlackboards === 'function', 'board-renderer exports syncBlackboards');
@@ -212,8 +216,78 @@ async function runTests() {
     const modRes = await checkHttp('/static/js/modules/board-renderer.js');
     assert(modRes.statusCode === 200 && modRes.contentType.includes('javascript'), 'GET /static/js/modules/board-renderer.js returns HTTP 200 application/javascript');
 
+    const syncModRes = await checkHttp('/static/js/modules/layout-sync.js');
+    assert(syncModRes.statusCode === 200 && syncModRes.contentType.includes('javascript'), 'GET /static/js/modules/layout-sync.js returns HTTP 200 application/javascript');
+
     const exportModRes = await checkHttp('/static/js/modules/export-engine.js');
     assert(exportModRes.statusCode === 200 && exportModRes.contentType.includes('javascript'), 'GET /static/js/modules/export-engine.js returns HTTP 200 application/javascript');
+
+    // -------------------------------------------------------------------------
+    // TEST SUITE 5: Smart Line/Word Diffing & State Preservation
+    // -------------------------------------------------------------------------
+    console.log('\n[Suite 5] Verifying Smart Line/Word Diffing & Undo Recovery...');
+
+    // 5a. Deleting line 0 preserves line 1 and line 2 configs (remapped to 0 and 1)
+    let state = reconcileWorkspaceState({
+        prevLines: ['Nét chữ', 'Công cha', 'Nghĩa mẹ'],
+        newLines: ['Công cha', 'Nghĩa mẹ'],
+        lineDotConfigs: {
+            0: { spaces: 2, isCustom: true },
+            1: { spaces: 4, linesCount: 3, isCustom: true, customDots: [{ x: 0.5, y: 1.5 }] },
+            2: { spaces: 5, outline: 'faint_all', isCustom: true }
+        },
+        wordDotConfigs: {
+            '1_0': { customDots: [{ x: 0.5, y: 1.5 }], dotConfigId: 'dynamic' },
+            '2_1': { dotConfigId: 'none', enabled: false }
+        },
+        wordLayout: {
+            0: { 0: { marginLeft: '10px', weight: 'bold' } },
+            1: { 1: { marginLeft: '24px', stretch: 1.2189, manualStretch: true, weight: 'bold' } },
+            2: { 0: { marginLeft: '12px' } }
+        },
+        deletedLineCache: [],
+        getFirstCharUnit: w => model.getFirstCharUnit(w)
+    });
+    assert(state.lineDotConfigs[0]?.spaces === 4 && state.lineDotConfigs[0]?.linesCount === 3, 'Deleting line 0 remaps line 1 dotting config to index 0');
+    assert(state.lineDotConfigs[1]?.spaces === 5 && state.lineDotConfigs[1]?.outline === 'faint_all', 'Deleting line 0 remaps line 2 dotting config to index 1');
+    assert(state.wordDotConfigs['0_0']?.dotConfigId === 'dynamic' && state.wordDotConfigs['1_1']?.dotConfigId === 'none', 'Deleting line 0 remaps wordDotConfigs to new line indices');
+    assert(state.wordLayout[0]?.[1]?.marginLeft === '24px' && state.wordLayout[0]?.[1]?.weight === 'bold' && state.wordLayout[1]?.[0]?.marginLeft === '12px', 'Deleting line 0 preserves wordLayout (spacing, stretch, bold) for shifted lines');
+
+    // 5b. Undo (re-inserting deleted line "Nét chữ" at line 0) restores from tombstone cache
+    state = reconcileWorkspaceState({
+        prevLines: state.prevLines,
+        newLines: ['Nét chữ', 'Công cha', 'Nghĩa mẹ'],
+        lineDotConfigs: state.lineDotConfigs,
+        wordDotConfigs: state.wordDotConfigs,
+        wordLayout: state.wordLayout,
+        deletedLineCache: state.deletedLineCache,
+        getFirstCharUnit: w => model.getFirstCharUnit(w)
+    });
+    assert(state.lineDotConfigs[0]?.spaces === 2 && state.wordLayout[0]?.[0]?.marginLeft === '10px' && state.wordLayout[0]?.[0]?.weight === 'bold', 'Undo restores deleted line dotting and wordLayout from tombstone cache');
+    assert(state.lineDotConfigs[1]?.spaces === 4 && state.wordLayout[1]?.[1]?.marginLeft === '24px', 'Re-inserting line 0 shifts existing lines back cleanly');
+
+    // 5c. Deleting a word inside a line preserves untouched words' spacing/bold/dots
+    state = reconcileWorkspaceState({
+        prevLines: ['Công cha như núi'],
+        newLines: ['Công như núi'],
+        lineDotConfigs: { 0: { spaces: 4, isCustom: true, customDots: [{ x: 0.4, y: 1.2 }] } },
+        wordDotConfigs: { '0_0': { customDots: [{ x: 0.4, y: 1.2 }], dotConfigId: 'dynamic' }, '0_3': { dotConfigId: 'none', enabled: false } },
+        wordLayout: { 0: { 0: { weight: 'bold' }, 1: { marginLeft: '99px' }, 3: { marginLeft: '18px', stretch: 1.2189 } } },
+        deletedLineCache: [],
+        getFirstCharUnit: w => model.getFirstCharUnit(w)
+    });
+    assert(state.wordLayout[0]?.[0]?.weight === 'bold' && state.wordLayout[0]?.[2]?.marginLeft === '18px' && !state.wordLayout[0]?.[1], 'Word diff drops deleted word override and remaps word 3 -> word 2');
+    assert(state.wordDotConfigs['0_2']?.dotConfigId === 'none' && state.lineDotConfigs[0]?.spaces === 4, 'Word diff remaps wordDotConfigs and keeps lineDotConfigs');
+
+    // 5d. dottingManager.syncLineDotConfigs preserves userCustomGlobalSpaces
+    dottingManager.resetLineDotConfigs();
+    dottingManager.userCustomGlobalSpaces = 6;
+    dottingManager.setSnapshotLines(['Một hai', 'Ba bốn']);
+    dottingManager.lineDotConfigs = { 1: { spaces: 3, isCustom: true } };
+    dottingManager.wordLayout = { 1: { 0: { marginLeft: '15px' } } };
+    dottingManager.syncLineDotConfigs(['Ba bốn']);
+    assert(dottingManager.userCustomGlobalSpaces === 6, 'dottingManager.syncLineDotConfigs preserves userCustomGlobalSpaces on text edits');
+    assert(dottingManager.lineDotConfigs[0]?.spaces === 3 && dottingManager.wordLayout[0]?.[0]?.marginLeft === '15px', 'dottingManager.syncLineDotConfigs remaps lineDotConfigs and wordLayout on deletion');
 
     console.log('\n======================================================');
     console.log(` Summary: ${passedChecks}/${totalChecks} checks passed (${failedChecks} failed)`);

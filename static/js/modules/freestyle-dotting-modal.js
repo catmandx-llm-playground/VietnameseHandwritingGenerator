@@ -461,7 +461,9 @@ freestyleDottingModal.openFreestyleDottingModal = function (charUnit, lineIdx, w
         const applyAll = $('#freestyleApplyAll').is(':checked');
 
         if (applyAll) {
-            $('#result').children('p.line').each(function (lIdx) {
+            $('.board-container p.line[data-is-practice="false"]').each(function () {
+                const lIdx = parseInt($(this).attr('data-source-line-idx'), 10);
+                if (isNaN(lIdx)) return;
                 $(this).children('.word').each(function () {
                     const wIdx = parseInt($(this).attr('data-word-idx'), 10);
                     const rawToken = $(this).attr('data-raw') || $(this).text();
@@ -511,7 +513,9 @@ freestyleDottingModal.openFreestyleDottingModal = function (charUnit, lineIdx, w
         const applyAll = $('#freestyleApplyAll').is(':checked');
 
         if (applyAll) {
-            $('#result').children('p.line').each(function (lIdx) {
+            $('.board-container p.line[data-is-practice="false"]').each(function () {
+                const lIdx = parseInt($(this).attr('data-source-line-idx'), 10);
+                if (isNaN(lIdx)) return;
                 $(this).children('.word').each(function () {
                     const wIdx = parseInt($(this).attr('data-word-idx'), 10);
                     const rawToken = $(this).attr('data-raw') || $(this).text();

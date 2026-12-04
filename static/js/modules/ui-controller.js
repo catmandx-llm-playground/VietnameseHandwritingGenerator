@@ -21,6 +21,7 @@ export const uiController = {
 };
 
 uiController.changeFontSize = function (fontSize) {
+    dottingManager.clearNaturalWidths();
     const $results = $('.result-text, #result');
     if (fontSize === "37" || fontSize === "36") {
         $results.addClass('small');
@@ -31,13 +32,16 @@ uiController.changeFontSize = function (fontSize) {
     const isBlackboard = layout ? (layout === 'blackboard') : $('.board').hasClass('blackboard');
     const isWhite11x14 = layout ? (layout === 'white_11x14' || layout === 'white_10x14') : ($('.board').hasClass('white_11x14') || $('.board').hasClass('white_10x14'));
     const isWhite14x20 = layout ? (layout === 'white_14x20') : $('.board').hasClass('white_14x20');
+    const hasWordLayout = dottingManager.wordLayout && Object.keys(dottingManager.wordLayout).length > 0;
 
     if (isBlackboard) {
         boardRenderer.adjustBlackboardFontSize();
+        if (hasWordLayout) boardRenderer.render();
     } else if (isWhite11x14 || isWhite14x20) {
         boardRenderer.render();
     } else {
         $results.css({ 'font-size': '', 'top': '' });
+        if (hasWordLayout) boardRenderer.render();
     }
     if (dottingManager.isDottingActive()) {
         boardRenderer.render();
@@ -78,6 +82,7 @@ uiController.changeBoardColor = function (boardColor) {
         $colorInput.val(chalkWhite);
         $('.result-text, #result').css({ 'color': chalkWhite, 'font-size': '', 'top': '', 'left': '', 'position': '', 'width': '', 'min-width': '', 'white-space': '' });
     }
+    dottingManager.clearNaturalWidths();
     dottingManager.updateDottingControlsState();
     boardRenderer.render();
 };
@@ -143,9 +148,7 @@ uiController.loadSample = function (sampleKey) {
     if (uiController.sampleTexts[sampleKey]) {
         dottingManager.resetLineDotConfigs();
         $('#input').val(uiController.sampleTexts[sampleKey]);
-        if (model && typeof model.getFirstCharUnit === 'function') {
-            dottingManager.prevLineFirstChars = uiController.sampleTexts[sampleKey].split('\n').map(l => model.getFirstCharUnit(l));
-        }
+        dottingManager.setSnapshotLines(uiController.sampleTexts[sampleKey].split('\n'));
         boardRenderer.render();
         storageManager.triggerAutoSave(true);
     }
@@ -173,9 +176,7 @@ uiController.initEvents = function () {
         $input.val("Nét chữ nết người");
     }
 
-    if (model && typeof model.getFirstCharUnit === 'function') {
-        dottingManager.prevLineFirstChars = ($input.val() || '').split('\n').map(l => model.getFirstCharUnit(l));
-    }
+    dottingManager.setSnapshotLines(($input.val() || '').split('\n'));
 
     $input.on('input propertychange', function () {
         dottingManager.syncLineDotConfigs();
