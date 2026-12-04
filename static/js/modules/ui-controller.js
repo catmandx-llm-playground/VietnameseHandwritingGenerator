@@ -198,31 +198,37 @@ uiController.initEvents = function () {
 
     $('#font-size-select').on('change', function () {
         uiController.changeFontSize(this.value);
+        storageManager.saveSettings();
         storageManager.triggerAutoSave(true);
     });
 
     $('#font-color-input').on('input change', function () {
         uiController.changeColorText(this.value);
+        storageManager.saveSettings();
         storageManager.triggerAutoSave(true);
     });
 
     $('#board-color-select').on('change', function () {
         uiController.changeBoardColor(this.value);
+        storageManager.saveSettings();
         storageManager.triggerAutoSave(true);
     });
 
     $('#weight-checkbox').on('change', function () {
         uiController.changeWeight(this.checked);
+        storageManager.saveSettings();
         storageManager.triggerAutoSave(true);
     });
 
     $('#style-checkbox').on('change', function () {
         uiController.changeStyle(this.checked);
+        storageManager.saveSettings();
         storageManager.triggerAutoSave(true);
     });
 
     $('#autostretch-checkbox').on('change', function () {
         uiController.changeAutoStretch(this.checked);
+        storageManager.saveSettings();
         storageManager.triggerAutoSave(true);
     });
 
@@ -392,6 +398,7 @@ uiController.initEvents = function () {
     dottingManager.updateDottingControlsState();
     dottingManager.updateDottingLineSelect();
 
+    storageManager.applySavedSettings();
     boardRenderer.render();
     storageManager.setupProjectDragAndDrop();
     exportEngine.initExportControls();

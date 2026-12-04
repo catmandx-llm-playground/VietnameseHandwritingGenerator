@@ -73,6 +73,9 @@ async function runTests() {
     const { storageManager } = await import('../static/js/modules/storage-manager.js');
     assert(typeof storageManager.captureWorkspaceState === 'function', 'storage-manager exports captureWorkspaceState');
     assert(typeof storageManager.applyWorkspaceState === 'function', 'storage-manager exports applyWorkspaceState');
+    assert(typeof storageManager.saveSettings === 'function', 'storage-manager exports saveSettings');
+    assert(typeof storageManager.loadSettings === 'function', 'storage-manager exports loadSettings');
+    assert(typeof storageManager.applySavedSettings === 'function', 'storage-manager exports applySavedSettings');
     assert(typeof storageManager.exportProjectFile === 'function', 'storage-manager exports exportProjectFile');
 
     const { exportEngine } = await import('../static/js/modules/export-engine.js');
@@ -99,6 +102,9 @@ async function runTests() {
     assert(typeof view.loadExportConfig === 'function', 'view facade exposes loadExportConfig');
     assert(typeof view.saveExportConfig === 'function', 'view facade exposes saveExportConfig');
     assert(typeof view.initShortcuts === 'function', 'view facade exposes initShortcuts');
+    assert(typeof view.saveSettings === 'function', 'view facade exposes saveSettings');
+    assert(typeof view.loadSettings === 'function', 'view facade exposes loadSettings');
+    assert(typeof view.applySavedSettings === 'function', 'view facade exposes applySavedSettings');
     assert(typeof view.loadSample === 'function', 'view facade exposes loadSample');
     assert(typeof view.syncWhite14x20 === 'function', 'view facade exposes syncWhite14x20');
     assert(typeof view.renderWhite14x20PageToCanvas === 'function', 'view facade exposes renderWhite14x20PageToCanvas');

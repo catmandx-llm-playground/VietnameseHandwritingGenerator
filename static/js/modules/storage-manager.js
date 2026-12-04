@@ -5,6 +5,7 @@ import { dottingManager } from './dotting-manager.js';
  * Manages LocalStorage auto-save drafts and `.json` project file import/export.
  */
 export const storageManager = {
+    SETTINGS_STORAGE_KEY: 'chudep_settings',
     _autoSaveTimer: null,
     _isApplyingState: false,
     _draftBannerTimer: null
@@ -169,6 +170,140 @@ storageManager.captureWorkspaceState = function () {
     return state;
 };
 
+storageManager._applySettingsToUI = function (settings) {
+    if (!settings || typeof settings !== 'object') return;
+
+    // Apply boardColor first because changeBoardColor resets default fontSize/weight/color for some layouts
+    if (settings.boardColor) {
+        $('#board-color-select').val(settings.boardColor);
+        if (window.view && typeof window.view.changeBoardColor === 'function') {
+            window.view.changeBoardColor(settings.boardColor);
+        }
+    }
+    if (settings.fontSize) {
+        $('#font-size-select').val(settings.fontSize);
+        if (window.view && typeof window.view.changeFontSize === 'function') {
+            window.view.changeFontSize(settings.fontSize);
+        }
+    }
+    if (settings.fontColor) {
+        $('#font-color-input').val(settings.fontColor);
+        if (window.view && typeof window.view.changeColorText === 'function') {
+            window.view.changeColorText(settings.fontColor);
+        }
+    }
+    if (settings.weight !== undefined) {
+        $('#weight-checkbox').prop('checked', !!settings.weight);
+        if (window.view && typeof window.view.changeWeight === 'function') {
+            window.view.changeWeight(!!settings.weight);
+        }
+    }
+    if (settings.style !== undefined) {
+        $('#style-checkbox').prop('checked', !!settings.style);
+        if (window.view && typeof window.view.changeStyle === 'function') {
+            window.view.changeStyle(!!settings.style);
+        }
+    }
+    if (settings.autoStretch !== undefined) {
+        $('#autostretch-checkbox').prop('checked', !!settings.autoStretch);
+        if (window.view && typeof window.view.changeAutoStretch === 'function') {
+            window.view.changeAutoStretch(!!settings.autoStretch);
+        }
+    }
+};
+
+/**
+ * Captures the current editor appearance settings (excluding guide dots).
+ */
+storageManager.captureSettings = function () {
+    return {
+        fontSize: $('#font-size-select').val() || '72',
+        boardColor: $('#board-color-select').val() || 'black',
+        fontColor: $('#font-color-input').val() || '#ffffff',
+        weight: $('#weight-checkbox').is(':checked'),
+        style: $('#style-checkbox').is(':checked'),
+        autoStretch: $('#autostretch-checkbox').is(':checked')
+    };
+};
+
+/**
+ * Persists editor appearance settings (size, board type, color, bold, italics, autostretch)
+ * to localStorage, intentionally excluding guide dot configuration.
+ */
+storageManager.saveSettings = function (settings) {
+    if (storageManager._isApplyingState && !settings) return null;
+    if (typeof localStorage === 'undefined') return null;
+    try {
+        const raw = settings || storageManager.captureSettings();
+        const validSizes = ['72', '37', '36'];
+        const validBoards = ['black', 'white', 'white_11x14', 'white_10x14', 'white_14x20', 'blackboard'];
+        const fontSizeStr = raw.fontSize !== undefined && raw.fontSize !== null ? String(raw.fontSize) : '72';
+        const fontSize = validSizes.includes(fontSizeStr) ? (fontSizeStr === '36' ? '37' : fontSizeStr) : '72';
+        const boardColor = validBoards.includes(raw.boardColor) ? raw.boardColor : 'black';
+        const fontColor = (typeof raw.fontColor === 'string' && raw.fontColor.trim()) ? raw.fontColor.trim() : '#ffffff';
+
+        const payload = {
+            fontSize,
+            boardColor,
+            fontColor,
+            weight: raw.weight !== undefined ? !!raw.weight : true,
+            style: !!raw.style,
+            autoStretch: !!raw.autoStretch,
+            savedAt: new Date().toISOString()
+        };
+        localStorage.setItem(storageManager.SETTINGS_STORAGE_KEY, JSON.stringify(payload));
+        return payload;
+    } catch (e) {
+        console.warn('Could not save settings to localStorage:', e);
+        return null;
+    }
+};
+
+/**
+ * Loads saved editor appearance settings from localStorage (excluding guide dots).
+ */
+storageManager.loadSettings = function () {
+    if (typeof localStorage === 'undefined') return null;
+    try {
+        const raw = localStorage.getItem(storageManager.SETTINGS_STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return null;
+
+        const validSizes = ['72', '37', '36'];
+        const validBoards = ['black', 'white', 'white_11x14', 'white_10x14', 'white_14x20', 'blackboard'];
+        const fontSizeStr = parsed.fontSize !== undefined && parsed.fontSize !== null ? String(parsed.fontSize) : '';
+
+        return {
+            fontSize: validSizes.includes(fontSizeStr) ? (fontSizeStr === '36' ? '37' : fontSizeStr) : '72',
+            boardColor: validBoards.includes(parsed.boardColor) ? parsed.boardColor : 'black',
+            fontColor: (typeof parsed.fontColor === 'string' && parsed.fontColor.trim()) ? parsed.fontColor.trim() : '#ffffff',
+            weight: parsed.weight !== undefined ? !!parsed.weight : true,
+            style: !!parsed.style,
+            autoStretch: !!parsed.autoStretch
+        };
+    } catch (e) {
+        console.warn('Could not load settings from localStorage:', e);
+        return null;
+    }
+};
+
+/**
+ * Restores remembered editor settings from localStorage into the UI on page load.
+ */
+storageManager.applySavedSettings = function () {
+    const settings = storageManager.loadSettings();
+    if (!settings) return false;
+
+    storageManager._isApplyingState = true;
+    try {
+        storageManager._applySettingsToUI(settings);
+        return true;
+    } finally {
+        storageManager._isApplyingState = false;
+    }
+};
+
 storageManager.applyWorkspaceState = function (state) {
     if (!state || typeof state !== 'object') return;
 
@@ -183,39 +318,7 @@ storageManager.applyWorkspaceState = function (state) {
         }
 
         if (state.settings) {
-            if (state.settings.fontSize) {
-                $('#font-size-select').val(state.settings.fontSize);
-                if (window.view && typeof window.view.changeFontSize === 'function') {
-                    window.view.changeFontSize(state.settings.fontSize);
-                }
-            }
-            if (state.settings.boardColor) {
-                $('#board-color-select').val(state.settings.boardColor);
-                if (window.view && typeof window.view.changeBoardColor === 'function') {
-                    window.view.changeBoardColor(state.settings.boardColor);
-                }
-            }
-            if (state.settings.fontColor) {
-                $('#font-color-input').val(state.settings.fontColor);
-                if (window.view && typeof window.view.changeColorText === 'function') {
-                    window.view.changeColorText(state.settings.fontColor);
-                }
-            }
-            if (state.settings.weight !== undefined) {
-                $('#weight-checkbox').prop('checked', !!state.settings.weight);
-                if (window.view && typeof window.view.changeWeight === 'function') {
-                    window.view.changeWeight(!!state.settings.weight);
-                }
-            }
-            if (state.settings.style !== undefined) {
-                $('#style-checkbox').prop('checked', !!state.settings.style);
-                if (window.view && typeof window.view.changeStyle === 'function') {
-                    window.view.changeStyle(!!state.settings.style);
-                }
-            }
-            if (state.settings.autoStretch !== undefined) {
-                $('#autostretch-checkbox').prop('checked', !!state.settings.autoStretch);
-            }
+            storageManager._applySettingsToUI(state.settings);
         }
 
         if (state.dotting) {
@@ -324,7 +427,12 @@ storageManager.checkDraftOnLoad = function () {
 
         const currentText = ($('#input').val() || '').trim();
         const draftText = (draft.text || '').trim();
-        const hasCustomSettings = draft.settings && (draft.settings.fontSize !== '72' || draft.settings.boardColor !== 'black');
+        const currentFontSize = $('#font-size-select').val() || '72';
+        const currentBoardColor = $('#board-color-select').val() || 'black';
+        const hasCustomSettings = draft.settings && (
+            (draft.settings.fontSize && draft.settings.fontSize !== currentFontSize) ||
+            (draft.settings.boardColor && draft.settings.boardColor !== currentBoardColor)
+        );
         const hasDotting = draft.dotting && draft.dotting.enabled;
         const hasWordOverrides = draft.wordLayout && Object.keys(draft.wordLayout).length > 0;
         const hasCustomText = draftText.length > 0 && draftText !== currentText;
@@ -362,6 +470,7 @@ storageManager.restoreSavedDraft = function () {
         }
         const state = JSON.parse(raw);
         storageManager.applyWorkspaceState(state);
+        storageManager.saveSettings();
         storageManager.dismissDraftNotification();
     } catch (e) {
         console.error('Lỗi khi khôi phục bản nháp:', e);
@@ -374,6 +483,7 @@ storageManager.resetToDefault = function () {
         try {
             localStorage.removeItem('chudep_workspace_draft');
             localStorage.removeItem('handwriting_workspace_draft_v1');
+            localStorage.removeItem(storageManager.SETTINGS_STORAGE_KEY);
         } catch (_) {}
         storageManager.applyWorkspaceState({
             text: "Nét chữ nết người",
@@ -383,7 +493,8 @@ storageManager.resetToDefault = function () {
                 boardColor: 'black',
                 fontColor: '#ffffff',
                 weight: true,
-                style: false
+                style: false,
+                autoStretch: false
             },
             dotting: {
                 enabled: false,
@@ -465,6 +576,7 @@ storageManager.importProjectFile = function (file) {
                 throw new Error('Tệp này không phải là tệp dự án bài tập Viết Chữ Đẹp.');
             }
             storageManager.applyWorkspaceState(state);
+            storageManager.saveSettings();
 
             localStorage.setItem('chudep_workspace_draft', JSON.stringify(state));
             localStorage.setItem('handwriting_workspace_draft_v1', JSON.stringify(state));
